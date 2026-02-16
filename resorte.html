@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Simulador ED físicas</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial;text-align:center;background:#eef2f7}
+canvas{background:white;border:1px solid #ccc;margin:10px}
+.controls{margin:15px}
+.box{
+width:75%;
+margin:auto;
+background:white;
+padding:15px;
+border-radius:8px;
+box-shadow:0 0 5px rgba(0,0,0,0.2);
+margin-top:15px;
+text-align:left;
+}
+</style>
+</head>
+<body>
+
+<h2>Simulador de Ecuaciones Diferenciales</h2>
+
+<div class="controls">
+Modelo:
+<select id="modelo">
+<option value="resorte">Resorte simple</option>
+<option value="amort">Resorte amortiguado</option>
+<option value="lc">Circuito LC</option>
+</select>
+<br><br>
+
+Masa / Inductancia:
+<input type="number" id="m" value="3" step="0.1">
+
+Constante k / 1/C:
+<input type="number" id="k" value="12" step="0.1">
+
+Amortiguamiento c:
+<input type="number" id="c" value="0.5" step="0.1">
+
+<br><br>
+<button onclick="toggle()">Iniciar / Pausar</button>
+</div>
+
+<p id="ecuacion"></p>
+
+<canvas id="anim" width="600" height="250"></canvas>
+<canvas id="grafica" width="600" height="250"></canvas>
+
+<div class="box" id="explicacion"></div>
+
+<div class="box">
+<h3>1. Planteamiento del modelo (ED homogénea)</h3>
+Para un sistema masa–resorte sin amortiguamiento se usa:
+<br><br>
+<b>m x'' + kx = 0</b>
+<br><br>
+Donde:
+<br>
+m = 3 kg<br>
+k = 12 N/m
+<br><br>
+Sustituyendo:
+<br>
+<b>3x'' + 12x = 0</b>
+<br><br>
+Dividiendo entre 3:
+<br>
+<b>x'' + 4x = 0</b>
+<br><br>
+
+<h3>2. Resolución de la ecuación</h3>
+Ecuación característica:
+<br><br>
+<b>r² + 4 = 0</b>
+<br>
+<b>r = ±2i</b>
+<br><br>
+Solución general:
+<br>
+<b>x(t) = C₁ cos(2t) + C₂ sin(2t)</b>
+
+<h3>3. Interpretación física</h3>
+• El sistema oscila armónicamente.<br>
+• Frecuencia angular: <b>ω = 2 rad/s</b><br>
+• No hay pérdida de energía (sin fricción).<br>
+</div>
+
+<script>
+let ctx=document.getElementById("anim").getContext("2d");
+let t=0, animando=true;
+
+let datosT=[], datosX=[];
+let chart=new Chart(document.getElementById("grafica"),{
+type:'line',
+data:{labels:datosT,
+datasets:[{label:'Respuesta',data:datosX,fill:false,tension:0.2}]},
+options:{responsive:false}
+});
+
+function calcular(){
+let m=parseFloat(mInput.value);
+let k=parseFloat(kInput.value);
+let c=parseFloat(cInput.value);
+let modelo=modeloSel.value;
+
+let w=Math.sqrt(k/m);
+let x=0;
+
+if(modelo==="resorte"){
+x=Math.cos(w*t);
+ecuacion.innerHTML=`Ecuación: x'' + ${(k/m).toFixed(2)}x = 0`;
+explicacion.innerHTML=
+`Sistema masa-resorte sin fricción. Oscila con frecuencia √(k/m).`;
+}
+
+if(modelo==="amort"){
+let gamma=c/(2*m);
+let wd=Math.sqrt(Math.max(w*w-gamma*gamma,0));
+x=Math.exp(-gamma*t)*Math.cos(wd*t);
+ecuacion.innerHTML=`Ecuación: x'' + ${(c/m).toFixed(2)}x' + ${(k/m).toFixed(2)}x = 0`;
+explicacion.innerHTML=
+`Sistema con amortiguamiento. La amplitud disminuye porque hay pérdida de energía.`;
+}
+
+if(modelo==="lc"){
+let wLC=Math.sqrt(k/m);
+x=Math.cos(wLC*t);
+ecuacion.innerHTML=`Ecuación: q'' + ${(k/m).toFixed(2)}q = 0`;
+explicacion.innerHTML=
+`Circuito LC ideal. Oscilación eléctrica equivalente a masa-resorte.`;
+}
+
+return x;
+}
+
+function dibujar(){
+ctx.clearRect(0,0,600,250);
+
+let x=calcular();
+let pos=300+x*150;
+
+ctx.fillRect(80,100,20,80);
+
+ctx.beginPath();
+ctx.moveTo(100,140);
+let pasos=18;
+let largo=pos-100;
+let paso=largo/pasos;
+for(let i=1;i<pasos;i++){
+let px=100+i*paso;
+let py=(i%2)?130:150;
+ctx.lineTo(px,py);
+}
+ctx.lineTo(pos,140);
+ctx.stroke();
+
+ctx.fillStyle="#2e86de";
+ctx.fillRect(pos,120,40,40);
+
+datosT.push(t.toFixed(2));
+datosX.push(x);
+chart.update();
+
+if(animando)t+=0.03;
+requestAnimationFrame(dibujar);
+}
+
+function toggle(){animando=!animando;}
+
+let modeloSel=document.getElementById("modelo");
+let mInput=document.getElementById("m");
+let kInput=document.getElementById("k");
+let cInput=document.getElementById("c");
+let ecuacion=document.getElementById("ecuacion");
+let explicacion=document.getElementById("explicacion");
+
+dibujar();
+</script>
+
+</body>
+</html>
